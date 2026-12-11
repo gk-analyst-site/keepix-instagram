@@ -83,10 +83,19 @@ async function main() {
   }
 
   // Commit the card so it has a permanent, public, SHA-pinned raw URL.
+  // 前回の失敗で同じカードがもうコミット済みのときは、コミットせずにその版を使う。
+  // （変更なしで git commit すると「nothing to commit」で止まってしまうため）
   git(["add", "-f", rel(abs)]);
-  git(["commit", "-m", `course: day ${next.day} card [skip ci]`]);
-  git(["push", "origin", "HEAD:main"]);
-  const sha = git(["rev-parse", "HEAD"]);
+  const changed = git(["status", "--porcelain", "--", rel(abs)]) !== "";
+  let sha;
+  if (changed) {
+    git(["commit", "-m", `course: day ${next.day} card [skip ci]`]);
+    git(["push", "origin", "HEAD:main"]);
+    sha = git(["rev-parse", "HEAD"]);
+  } else {
+    sha = git(["log", "-1", "--format=%H", "--", rel(abs)]);
+    console.log("  card already committed; reusing it.");
+  }
   const imageUrl = `https://raw.githubusercontent.com/${REPO}/${sha}/${rel(abs)}`;
   console.log(`  raw URL: ${imageUrl}`);
 
